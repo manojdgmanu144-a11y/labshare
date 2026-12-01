@@ -3,16 +3,19 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl  = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnon = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-if (!supabaseUrl || !supabaseAnon) {
-  // Surface a clear message in the browser console instead of crashing silently.
-  // This only triggers when the build was run without the required VITE_* vars.
-  console.error(
-    '[LabShare] VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY must be set ' +
-    'as build-time env vars (--build-arg) or in a .env file when running locally.'
+if (!supabaseUrl) {
+  throw new Error(
+    '[LabShare] Missing VITE_SUPABASE_URL. ' +
+    'Set it as a build-time environment variable (Render: Environment tab, ' +
+    'then "Clear build cache & deploy").'
+  );
+}
+if (!supabaseAnon) {
+  throw new Error(
+    '[LabShare] Missing VITE_SUPABASE_ANON_KEY. ' +
+    'Set it as a build-time environment variable (Render: Environment tab, ' +
+    'then "Clear build cache & deploy").'
   );
 }
 
-export const supabase = createClient(
-  supabaseUrl  ?? 'https://placeholder.supabase.co',
-  supabaseAnon ?? 'placeholder-anon-key'
-);
+export const supabase = createClient(supabaseUrl, supabaseAnon);

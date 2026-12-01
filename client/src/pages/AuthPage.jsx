@@ -11,6 +11,13 @@ const DEPARTMENTS = [
   'Other',
 ];
 
+// Throwaway seed accounts — safe to show in the UI.
+// See supabase/seed.sql for setup instructions.
+const DEMO_ACCOUNTS = {
+  student: { email: 'student@demo.edu', password: 'Demo1234!' },
+  faculty: { email: 'faculty@demo.edu', password: 'Demo1234!' },
+};
+
 export default function AuthPage() {
   const { signIn, signUp } = useAuth();
   const navigate  = useNavigate();
@@ -20,6 +27,8 @@ export default function AuthPage() {
   const [mode, setMode]       = useState('login'); // 'login' | 'signup'
   const [error, setError]     = useState('');
   const [busy, setBusy]       = useState(false);
+  // Tracks which demo button is loading so each shows its own spinner
+  const [demoRole, setDemoRole] = useState(null); // null | 'student' | 'faculty'
 
   const [form, setForm] = useState({
     email: '', password: '', name: '', role: 'student', department: 'Computer Science',
@@ -56,6 +65,23 @@ export default function AuthPage() {
     }
   }
 
+  // Uses the normal Supabase signIn path — no auth bypass, no service key.
+  async function handleDemo(role) {
+    setError('');
+    setDemoRole(role);
+    try {
+      const { email, password } = DEMO_ACCOUNTS[role];
+      await signIn({ email, password });
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDemoRole(null);
+    }
+  }
+
+  const anyBusy = busy || demoRole !== null;
+
   return (
     <main className="auth-page" id="main-content">
       <div className="auth-card">
@@ -63,7 +89,37 @@ export default function AuthPage() {
         <h1 className="auth-title">LabShare</h1>
         <p className="auth-subtitle">Campus laboratory resource sharing</p>
 
-        {/* Tab switcher */}
+        {/* ── Demo quick-access ──────────────────────────────── */}
+        <section className="demo-section" aria-label="Demo accounts">
+          <p className="demo-label">Try a demo account</p>
+          <div className="demo-buttons">
+            <button
+              type="button"
+              className="btn btn-outline btn-block"
+              onClick={() => handleDemo('student')}
+              disabled={anyBusy}
+              aria-busy={demoRole === 'student'}
+            >
+              {demoRole === 'student' ? 'Signing in…' : 'Continue as demo student'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-block"
+              onClick={() => handleDemo('faculty')}
+              disabled={anyBusy}
+              aria-busy={demoRole === 'faculty'}
+            >
+              {demoRole === 'faculty' ? 'Signing in…' : 'Continue as demo faculty'}
+            </button>
+          </div>
+        </section>
+
+        {/* ── Divider ────────────────────────────────────────── */}
+        <div className="auth-divider" aria-hidden="true">
+          <span>or sign in with your account</span>
+        </div>
+
+        {/* ── Tab switcher ───────────────────────────────────── */}
         <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
           <button
             role="tab"
@@ -151,14 +207,10 @@ export default function AuthPage() {
             />
           </div>
 
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+          <button type="submit" className="btn btn-primary btn-block" disabled={anyBusy} aria-busy={busy}>
             {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
-
-        <p className="auth-hint">
-          Demo — student@demo.edu / faculty@demo.edu, password: Demo1234!
-        </p>
       </div>
     </main>
   );

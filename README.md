@@ -285,10 +285,16 @@ Dockerfile                Multi-stage build → lean runtime image
 
 ## Demo accounts
 
+These are throwaway seed accounts — the credentials are intentionally public and
+appear on the login page as one-click demo buttons.
+
 | Role | Email | Password |
 |------|-------|----------|
-| Student | student@demo.edu | Demo1234! |
-| Faculty | faculty@demo.edu | Demo1234! |
+| Student | `student@demo.edu` | `Demo1234!` |
+| Faculty | `faculty@demo.edu` | `Demo1234!` |
+
+To create them in your own Supabase project, see
+[**Setting up demo users**](#setting-up-demo-users) below.
 
 ---
 
@@ -303,6 +309,34 @@ Dockerfile                Multi-stage build → lean runtime image
 | Security | Helmet, express-rate-limit |
 | Deploy | Docker (multi-stage), Google Cloud Run |
 | Tests | Node built-in `node:test` (zero extra deps) |
+
+---
+
+## Setting up demo users
+
+The demo buttons on the login page sign in through the normal Supabase auth
+flow using these seeded accounts.  You must create them once in your Supabase
+project:
+
+**Step 1 — Create auth users**
+
+Go to your Supabase dashboard → **Authentication → Users → Add user** and
+create both accounts with *"Auto Confirm User"* enabled:
+
+| Email | Password |
+|-------|----------|
+| `student@demo.edu` | `Demo1234!` |
+| `faculty@demo.edu` | `Demo1234!` |
+
+**Step 2 — Copy their UUIDs**
+
+After creating each user, copy the UUID shown in the Users table.
+
+**Step 3 — Run the seed SQL**
+
+Open **SQL Editor** in your Supabase dashboard, replace the two UUIDs at the
+top of `supabase/seed.sql` with the real values, then run the entire file.
+This inserts the profile rows and all 20 equipment items.
 
 ---
 

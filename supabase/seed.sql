@@ -14,8 +14,8 @@
 -- FACULTY_UUID = 'bbbbbbbb-0000-0000-0000-000000000002'
 
 insert into public.profiles (id, name, role, department) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'Alex Johnson',    'student', 'Electronics Engineering'),
-  ('bbbbbbbb-0000-0000-0000-000000000002', 'Dr. Priya Sharma', 'faculty', 'Electronics Engineering')
+  ('65b24a49-332d-40df-a760-bca67e596434', 'Alex Johnson',    'student', 'Electronics Engineering'),
+  ('4948f376-5f6e-4edd-912c-b9c16a264082', 'Dr. Priya Sharma', 'faculty', 'Electronics Engineering')
 on conflict (id) do update set
   name       = excluded.name,
   role       = excluded.role,
