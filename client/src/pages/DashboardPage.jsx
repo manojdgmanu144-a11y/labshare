@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useApi } from '../hooks/useApi';
 
 function fmt(iso) {
@@ -111,8 +111,9 @@ function ActivityFeed({ activity }) {
 }
 
 export default function DashboardPage() {
-  const { profile } = useAuth();
+  const { profile, signOut } = useAuth();
   const apiFetch    = useApi();
+  const navigate    = useNavigate();
   const [data,    setData]    = useState(null);
   const [error,   setError]   = useState('');
   const [loading, setLoading] = useState(true);
@@ -124,7 +125,8 @@ export default function DashboardPage() {
       const d = await apiFetch('/api/dashboard');
       setData(d);
     } catch (err) {
-      setError(err.message);
+      console.error('[Dashboard] fetch failed:', err);
+      setError(err.message || 'Failed to load dashboard data.');
     } finally {
       setLoading(false);
     }
@@ -133,6 +135,11 @@ export default function DashboardPage() {
   useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
 
   const role = profile?.role;
+
+  function handleSignOut() {
+    signOut();
+    navigate('/auth', { replace: true });
+  }
 
   return (
     <main id="main-content" className="page-container">
@@ -143,7 +150,7 @@ export default function DashboardPage() {
           </h1>
           <p className="page-subtitle">
             {role === 'student'
-              ? `${profile.department} · Student`
+              ? `${profile?.department} · Student`
               : `${profile?.department} · ${role === 'faculty' ? 'Faculty' : 'Admin'}`}
           </p>
         </div>
@@ -155,7 +162,19 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {error && <p role="alert" className="form-error">{error}</p>}
+      {error && (
+        <div role="alert" className="error-panel">
+          <p className="form-error">{error}</p>
+          <div className="error-actions">
+            <button type="button" className="btn btn-outline" onClick={fetchDashboard}>
+              Retry
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={handleSignOut}>
+              Log out
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <p className="loading-msg" aria-live="polite" aria-busy="true">Loading dashboard…</p>

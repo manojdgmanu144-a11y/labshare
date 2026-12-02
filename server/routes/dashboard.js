@@ -2,6 +2,7 @@ const express  = require('express');
 const router   = express.Router();
 const supabase = require('../services/supabase');
 const { authenticate } = require('../middleware/auth');
+const { sanitiseError } = require('../utils/validate');
 
 /**
  * GET /api/dashboard

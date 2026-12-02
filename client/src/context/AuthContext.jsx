@@ -10,7 +10,12 @@ import { createContext, useContext, useEffect, useState, useCallback } from 'rea
  *   - React state (for the current tab)
  *   - sessionStorage (survives page refresh within the same tab, cleared on close)
  *
+ * On first mount, if a token exists in sessionStorage, it is verified with
+ * GET /api/auth/me before showing any protected content. This prevents
+ * stale/expired tokens from being silently accepted.
+ *
  * profile = { id, name, role, department }
+ * loading  = true while verifying an existing session on startup
  */
 
 const AuthContext = createContext(null);
@@ -45,7 +50,42 @@ export function AuthProvider({ children }) {
       return raw ? JSON.parse(raw) : null;
     } catch { return null; }
   });
-  const [loading, setLoading] = useState(false);
+
+  // loading=true while we verify an existing token from sessionStorage on startup.
+  // ProtectedRoute renders nothing until this resolves, preventing redirect flicker.
+  const [loading, setLoading] = useState(() => !!sessionStorage.getItem(SESSION_KEY));
+
+  // On mount, verify any saved token with the server.
+  // If the token is expired or invalid, clear the session so the user is sent
+  // to /auth instead of silently failing on every protected API call.
+  useEffect(() => {
+    const savedToken = sessionStorage.getItem(SESSION_KEY);
+    if (!savedToken) {
+      setLoading(false);
+      return;
+    }
+
+    fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${savedToken}` },
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('session invalid');
+        return res.json();
+      })
+      .then(({ profile: serverProfile }) => {
+        setToken(savedToken);
+        setProfile(serverProfile);
+      })
+      .catch(() => {
+        // Token is expired or invalid — clear everything
+        setToken(null);
+        setProfile(null);
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(PROFILE_KEY);
+      })
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // runs once on mount only
 
   // Persist token + profile to sessionStorage whenever they change
   useEffect(() => {

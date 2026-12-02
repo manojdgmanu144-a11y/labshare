@@ -15,6 +15,7 @@ const rateLimit = require('express-rate-limit');
 const supabase  = require('../services/supabase');
 const { requireString, requireMaxLength, sanitiseError } = require('../utils/validate');
 const { isKeyError } = require('../utils/config');
+const { authenticate } = require('../middleware/auth');
 
 // ── Shared constants ─────────────────────────────────────────
 
@@ -205,6 +206,15 @@ router.post('/demo-login', authLimiter, async (req, res) => {
     const { status, message } = sanitiseError(err);
     res.status(status).json({ error: message });
   }
+});
+
+// ── GET /api/auth/me ─────────────────────────────────────────
+// Verifies the current token and returns the user's profile.
+// Used by AuthContext on startup to validate a saved session token.
+// Returns 401 if the token is missing/expired/invalid.
+
+router.get('/me', authenticate, (req, res) => {
+  res.json({ profile: req.profile });
 });
 
 module.exports = router;

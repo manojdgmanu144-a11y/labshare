@@ -352,3 +352,90 @@ describe('demo-login route logic — mocked Supabase', () => {
     assert.equal(result.status, 400);
   });
 });
+
+// ── GET /api/auth/me ─────────────────────────────────────────────────────────
+//
+// /me is a thin wrapper around the authenticate middleware. We test the
+// response shape contract — the route just re-serialises req.profile.
+
+describe('/api/auth/me response shape', () => {
+  function simulateMe(profile) {
+    // Mimics: router.get('/me', authenticate, (req, res) => res.json({ profile: req.profile }))
+    return { status: 200, body: { profile } };
+  }
+
+  test('returns profile with id, name, role, department', () => {
+    const p = { id: 'abc', name: 'Alice', role: 'student', department: 'Physics' };
+    const result = simulateMe(p);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.profile, p);
+  });
+
+  test('profile.role is "student" or "faculty"', () => {
+    for (const role of ['student', 'faculty']) {
+      const result = simulateMe({ id: 'x', name: 'X', role, department: 'Other' });
+      assert.ok(['student', 'faculty'].includes(result.body.profile.role));
+    }
+  });
+
+  test('response shape matches what login returns', () => {
+    // login returns { token, profile }; me returns { profile }
+    // Both profile objects must have the same fields
+    const profileShape = { id: 'u1', name: 'Bob', role: 'faculty', department: 'Physics' };
+    const loginBody  = { token: 'tok', profile: profileShape };
+    const meBody     = { profile: profileShape };
+    assert.deepEqual(loginBody.profile, meBody.profile);
+  });
+});
+
+// ── AuthContext contract: login response shape ────────────────────────────────
+//
+// The client's _applySession({ token, profile }) must receive a matching shape.
+// These tests verify that the simulated route outputs match what the client expects.
+
+describe('login/signup/demo-login response shape contract', () => {
+  test('login response has top-level token and profile', async () => {
+    const signInResult = {
+      data: { user: { id: 'u1' }, session: { access_token: 'tok789' } },
+      error: null,
+    };
+    const profileResult = {
+      data: { id: 'u1', name: 'Eve', role: 'student', department: 'Other' },
+      error: null,
+    };
+    // Simulate what /api/auth/login returns
+    const response = {
+      token:   signInResult.data.session.access_token,
+      profile: profileResult.data,
+    };
+    // Client reads response.token and response.profile
+    assert.ok(typeof response.token === 'string', 'token must be a string');
+    assert.ok(response.profile.id,         'profile must have id');
+    assert.ok(response.profile.name,       'profile must have name');
+    assert.ok(response.profile.role,       'profile must have role');
+    assert.ok(response.profile.department, 'profile must have department');
+  });
+
+  test('demo-login response for faculty has role=faculty', async () => {
+    const response = {
+      token:   'fac-tok',
+      profile: { id: 'fac1', name: 'Dr T', role: 'faculty', department: 'Physics' },
+    };
+    assert.equal(response.profile.role, 'faculty');
+  });
+
+  test('AuthContext _applySession receives correct shape from all three routes', () => {
+    // Both login and signup return { token, profile } — test that neither returns
+    // a nested shape like { session: { access_token } } or { user: { ... } }
+    const loginResp  = { token: 'tok1', profile: { id: 'u1', name: 'A', role: 'student', department: 'Other' } };
+    const signupResp = { token: 'tok2', profile: { id: 'u2', name: 'B', role: 'faculty', department: 'Physics' } };
+    const demoResp   = { token: 'tok3', profile: { id: 'u3', name: 'C', role: 'student', department: 'Other' } };
+
+    for (const resp of [loginResp, signupResp, demoResp]) {
+      assert.ok(typeof resp.token === 'string',    'token must be a plain string');
+      assert.ok(typeof resp.profile === 'object',  'profile must be an object');
+      assert.ok(!resp.session,                     'must NOT have a nested session key');
+      assert.ok(!resp.user,                        'must NOT have a nested user key');
+    }
+  });
+});

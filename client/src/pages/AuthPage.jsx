@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 
@@ -12,10 +12,20 @@ const DEPARTMENTS = [
 ];
 
 export default function AuthPage() {
-  const { signIn, signUp, demoLogin } = useAuth();
+  const { signIn, signUp, demoLogin, token, profile, loading } = useAuth();
   const navigate  = useNavigate();
   const location  = useLocation();
   const from      = location.state?.from?.pathname ?? '/dashboard';
+
+  // If already authenticated, redirect away from the login page immediately.
+  // Wait until loading is false (startup session check complete) before deciding.
+  useEffect(() => {
+    if (!loading && token) {
+      // Route by role: faculty go to approvals, students go to dashboard
+      const dest = profile?.role === 'faculty' ? '/approvals' : '/dashboard';
+      navigate(dest, { replace: true });
+    }
+  }, [loading, token, profile, navigate]);
 
   const [mode, setMode]         = useState('login'); // 'login' | 'signup'
   const [error, setError]       = useState('');
@@ -49,7 +59,7 @@ export default function AuthPage() {
           department: form.department,
         });
       }
-      navigate(from, { replace: true });
+      // navigate is handled by the useEffect above once token+profile are set
     } catch (err) {
       // authFetch already converts network failures to friendly messages
       setError(err.message);
@@ -64,7 +74,7 @@ export default function AuthPage() {
     setDemoRole(role);
     try {
       await demoLogin(role);
-      navigate(from, { replace: true });
+      // navigate is handled by the useEffect above once token+profile are set
     } catch (err) {
       setError(err.message);
     } finally {
