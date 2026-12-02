@@ -11,23 +11,15 @@ const DEPARTMENTS = [
   'Other',
 ];
 
-// Throwaway seed accounts — safe to show in the UI.
-// See supabase/seed.sql for setup instructions.
-const DEMO_ACCOUNTS = {
-  student: { email: 'student@demo.edu', password: 'Demo1234!' },
-  faculty: { email: 'faculty@demo.edu', password: 'Demo1234!' },
-};
-
 export default function AuthPage() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, demoLogin } = useAuth();
   const navigate  = useNavigate();
   const location  = useLocation();
   const from      = location.state?.from?.pathname ?? '/dashboard';
 
-  const [mode, setMode]       = useState('login'); // 'login' | 'signup'
-  const [error, setError]     = useState('');
-  const [busy, setBusy]       = useState(false);
-  // Tracks which demo button is loading so each shows its own spinner
+  const [mode, setMode]         = useState('login'); // 'login' | 'signup'
+  const [error, setError]       = useState('');
+  const [busy, setBusy]         = useState(false);
   const [demoRole, setDemoRole] = useState(null); // null | 'student' | 'faculty'
 
   const [form, setForm] = useState({
@@ -59,19 +51,19 @@ export default function AuthPage() {
       }
       navigate(from, { replace: true });
     } catch (err) {
+      // authFetch already converts network failures to friendly messages
       setError(err.message);
     } finally {
       setBusy(false);
     }
   }
 
-  // Uses the normal Supabase signIn path — no auth bypass, no service key.
+  // Calls POST /api/auth/demo-login through the AuthContext — no direct Supabase call.
   async function handleDemo(role) {
     setError('');
     setDemoRole(role);
     try {
-      const { email, password } = DEMO_ACCOUNTS[role];
-      await signIn({ email, password });
+      await demoLogin(role);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -100,7 +92,7 @@ export default function AuthPage() {
               disabled={anyBusy}
               aria-busy={demoRole === 'student'}
             >
-              {demoRole === 'student' ? 'Signing in…' : 'Continue as demo student'}
+              {demoRole === 'student' ? 'Signing in…' : 'Demo student'}
             </button>
             <button
               type="button"
@@ -109,7 +101,7 @@ export default function AuthPage() {
               disabled={anyBusy}
               aria-busy={demoRole === 'faculty'}
             >
-              {demoRole === 'faculty' ? 'Signing in…' : 'Continue as demo faculty'}
+              {demoRole === 'faculty' ? 'Signing in…' : 'Demo faculty'}
             </button>
           </div>
         </section>

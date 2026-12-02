@@ -1,21 +1,10 @@
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl  = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnon = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-if (!supabaseUrl) {
-  throw new Error(
-    '[LabShare] Missing VITE_SUPABASE_URL. ' +
-    'Set it as a build-time environment variable (Render: Environment tab, ' +
-    'then "Clear build cache & deploy").'
-  );
-}
-if (!supabaseAnon) {
-  throw new Error(
-    '[LabShare] Missing VITE_SUPABASE_ANON_KEY. ' +
-    'Set it as a build-time environment variable (Render: Environment tab, ' +
-    'then "Clear build cache & deploy").'
-  );
-}
-
-export const supabase = createClient(supabaseUrl, supabaseAnon);
+/**
+ * This file is intentionally empty.
+ *
+ * The client no longer calls Supabase directly.
+ * All auth and data calls go through the Express API (/api/*) using relative URLs.
+ * See client/src/context/AuthContext.jsx and client/src/hooks/useApi.js.
+ *
+ * The @supabase/supabase-js package has been removed from client/package.json.
+ * No VITE_SUPABASE_* environment variables are needed at build time.
+ */

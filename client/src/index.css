@@ -406,10 +406,20 @@ img, svg { display: block; max-width: 100%; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
+  /* Prevent buttons overflowing the card on narrow viewports */
+  min-width: 0;
 }
 
-/* Stack vertically on narrow screens */
-@media (max-width: 360px) {
+.demo-buttons .btn {
+  /* Ensure text wraps rather than overflowing */
+  white-space: normal;
+  word-break: break-word;
+  min-width: 0;
+  text-align: center;
+}
+
+/* Stack vertically when viewport is too narrow for two columns */
+@media (max-width: 480px) {
   .demo-buttons { grid-template-columns: 1fr; }
 }
 

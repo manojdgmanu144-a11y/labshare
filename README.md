@@ -138,20 +138,20 @@ Open the Supabase SQL editor and run, in order:
 ```bash
 cp .env.example .env
 # Fill in SUPABASE_URL, SUPABASE_SERVICE_KEY, GEMINI_API_KEY
-# Fill in VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY  (from Supabase > Settings > API)
-# Optionally set GEMINI_MODEL (default: gemini-2.5-flash)
+# No VITE_* vars needed — the client calls /api/* endpoints with relative URLs
 ```
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `SUPABASE_URL` | ✅ | Your Supabase project URL |
-| `SUPABASE_SERVICE_KEY` | ✅ | Supabase service-role key (server only, never in client) |
+| `SUPABASE_URL` | ✅ | Your Supabase project URL (server only) |
+| `SUPABASE_SERVICE_KEY` | ✅ | Supabase service-role key (server only, never sent to client) |
 | `GEMINI_API_KEY` | ✅ | Google Gemini API key (server only) |
 | `GEMINI_MODEL` | optional | Gemini model name (default: `gemini-2.5-flash`) |
-| `PORT` | optional | HTTP port for Cloud Run (default: `8080`) |
+| `PORT` | optional | HTTP listen port (default: `8080`; Render overrides this) |
 | `CLIENT_ORIGIN` | optional | Allowed CORS origin in production |
-| `VITE_SUPABASE_URL` | ✅ | Supabase URL for the browser Supabase client |
-| `VITE_SUPABASE_ANON_KEY` | ✅ | Supabase anon key for the browser client |
+| `DEMO_STUDENT_EMAIL` | optional | Email for demo student account (default: `student@demo.edu`) |
+| `DEMO_FACULTY_EMAIL` | optional | Email for demo faculty account (default: `faculty@demo.edu`) |
+| `DEMO_PASSWORD` | optional | Password for demo accounts (default: `Demo1234!`) |
 
 ### 3 — Start the backend
 
@@ -200,24 +200,16 @@ Test files:
 
 ### Fast path — `--source .` (Cloud Build, no local Docker needed)
 
-The Vite client build requires two **public** values baked into the JS bundle at
-build time (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). These are **not
-secrets** (they are the same values every browser user would see), so it is
-safe to pass them as `--build-arg`. The server secrets (`SUPABASE_SERVICE_KEY`,
-`GEMINI_API_KEY`) are injected at runtime only and never appear in the image.
+No build-time environment variables are needed. The client uses relative
+`/api/*` URLs and never calls Supabase directly. All secrets are runtime-only.
 
 ```bash
 gcloud run deploy labshare \
   --source . \
   --region asia-south1 \
   --allow-unauthenticated \
-  --build-env-vars "VITE_SUPABASE_URL=https://YOUR.supabase.co,VITE_SUPABASE_ANON_KEY=YOUR_ANON_KEY" \
   --set-env-vars "NODE_ENV=production,SUPABASE_URL=https://YOUR.supabase.co,SUPABASE_SERVICE_KEY=YOUR_SERVICE_KEY,GEMINI_API_KEY=YOUR_GEMINI_KEY,GEMINI_MODEL=gemini-2.5-flash"
 ```
-
-> **Tip:** replace `YOUR.*` values with real credentials before running.
-> `SUPABASE_SERVICE_KEY` and `GEMINI_API_KEY` are runtime-only and never baked
-> into the image. For production use `--set-secrets` instead (see below).
 
 ### Secret Manager path (recommended for production)
 
@@ -227,12 +219,11 @@ echo -n "https://YOUR.supabase.co" | gcloud secrets create SUPABASE_URL         
 echo -n "YOUR_SERVICE_KEY"          | gcloud secrets create SUPABASE_SERVICE_KEY  --data-file=-
 echo -n "YOUR_GEMINI_KEY"           | gcloud secrets create GEMINI_API_KEY        --data-file=-
 
-# 2. Deploy with --source, passing only the public build-time vars inline
+# 2. Deploy
 gcloud run deploy labshare \
   --source . \
   --region asia-south1 \
   --allow-unauthenticated \
-  --build-env-vars "VITE_SUPABASE_URL=https://YOUR.supabase.co,VITE_SUPABASE_ANON_KEY=YOUR_ANON_KEY" \
   --set-secrets "SUPABASE_URL=SUPABASE_URL:latest,SUPABASE_SERVICE_KEY=SUPABASE_SERVICE_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest" \
   --set-env-vars "NODE_ENV=production,GEMINI_MODEL=gemini-2.5-flash"
 ```

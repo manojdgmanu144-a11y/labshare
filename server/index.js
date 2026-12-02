@@ -9,6 +9,13 @@ const app  = express();
 const PORT = process.env.PORT || 8080;
 const isProd = process.env.NODE_ENV === 'production';
 
+// ── Startup config warnings ──────────────────────────────────
+const _supabaseUrl = process.env.SUPABASE_URL || '';
+if (!_supabaseUrl || _supabaseUrl.includes('your-project')) {
+  console.warn('[LabShare] WARNING: SUPABASE_URL is missing or still a placeholder. ' +
+    'Auth and database calls will fail. Set it in the Render Environment tab.');
+}
+
 // ── Security headers (helmet) ───────────────────────────────
 // Sets: X-DNS-Prefetch-Control, X-Frame-Options, HSTS, X-Content-Type-Options,
 //       X-XSS-Protection, Content-Security-Policy, etc.
@@ -20,7 +27,7 @@ app.use(helmet({
       scriptSrc:      ["'self'", "'unsafe-inline'"],
       styleSrc:       ["'self'", "'unsafe-inline'"],
       imgSrc:         ["'self'", 'data:'],
-      connectSrc:     ["'self'", 'https://*.supabase.co'],
+      connectSrc:     ["'self'"],
       fontSrc:        ["'self'"],
       objectSrc:      ["'none'"],
       upgradeInsecureRequests: isProd ? [] : null,
@@ -71,11 +78,19 @@ const aiLimiter = rateLimit({
 app.use('/api/ai/', aiLimiter);
 
 // ── Health check (unauthenticated — used by Cloud Run) ──────
+// Returns config diagnostics so deploy problems are immediately visible.
+// Never exposes secret values, only booleans.
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  const url = process.env.SUPABASE_URL || '';
+  res.json({
+    ok:                  true,
+    timestamp:           new Date().toISOString(),
+    supabaseConfigured:  url.length > 0 && !url.includes('your-project'),
+  });
 });
 
 // ── API routes ──────────────────────────────────────────────
+app.use('/api/auth',            require('./routes/auth'));
 app.use('/api/dashboard',       require('./routes/dashboard'));
 app.use('/api/equipment',       require('./routes/equipment'));
 app.use('/api/bookings',        require('./routes/bookings'));
