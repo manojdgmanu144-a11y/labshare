@@ -1,25 +1,18 @@
 -- ============================================================
--- LabShare — Seed Data
--- ============================================================
--- BEFORE RUNNING:
---   1. Create two users in Supabase Auth (Authentication > Users):
---        student@demo.edu  /  Demo1234!
---        faculty@demo.edu  /  Demo1234!
---   2. Copy their UUIDs and replace the placeholders below.
---      Search for STUDENT_UUID and FACULTY_UUID.
+-- LabShare — Equipment Seed Data
+--
+-- Run this in the Supabase SQL Editor (Project → SQL Editor).
+-- Do NOT run this in a terminal — it is PostgreSQL, not a shell script.
+--
+-- This file is SAFE TO RE-RUN: all inserts use ON CONFLICT … DO UPDATE.
+--
+-- Demo user auth accounts and profile rows are created by the Node script:
+--   cd server && npm run seed:demo
+-- (That script uses the Supabase Admin API and reads server/.env.)
 -- ============================================================
 
--- Demo user UUIDs (replace with real values from Supabase Auth)
--- STUDENT_UUID = 'aaaaaaaa-0000-0000-0000-000000000001'
--- FACULTY_UUID = 'bbbbbbbb-0000-0000-0000-000000000002'
-
-insert into public.profiles (id, name, role, department) values
-  ('65b24a49-332d-40df-a760-bca67e596434', 'Alex Johnson',    'student', 'Electronics Engineering'),
-  ('4948f376-5f6e-4edd-912c-b9c16a264082', 'Dr. Priya Sharma', 'faculty', 'Electronics Engineering')
-on conflict (id) do update set
-  name       = excluded.name,
-  role       = excluded.role,
-  department = excluded.department;
+-- Equipment seed only — profile rows for demo users are handled by
+-- server/scripts/seedDemoUsers.js, not here.
 
 -- ============================================================
 -- Equipment — 20 items across 5 departments

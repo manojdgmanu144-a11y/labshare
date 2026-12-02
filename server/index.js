@@ -77,15 +77,38 @@ const aiLimiter = rateLimit({
 });
 app.use('/api/ai/', aiLimiter);
 
-// ── Health check (unauthenticated — used by Cloud Run) ──────
+// ── Health check (unauthenticated — used by Cloud Run / Render) ──────
 // Returns config diagnostics so deploy problems are immediately visible.
-// Never exposes secret values, only booleans.
-app.get('/api/health', (_req, res) => {
+// Never exposes secret values — only booleans.
+app.get('/api/health', async (_req, res) => {
   const url = process.env.SUPABASE_URL || '';
+  const configured = url.length > 0 && !url.includes('your-project') && !url.endsWith('/');
+
+  // Probe Supabase reachability with a lightweight REST ping.
+  // Uses a HEAD request to the health endpoint Supabase exposes publicly.
+  // Never throws — always resolves to true/false.
+  let supabaseReachable = false;
+  if (configured) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const r = await fetch(`${url}/rest/v1/`, {
+        method: 'HEAD',
+        headers: { apikey: process.env.SUPABASE_SERVICE_KEY || '' },
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      supabaseReachable = r.status < 500;
+    } catch (_) {
+      supabaseReachable = false;
+    }
+  }
+
   res.json({
-    ok:                  true,
-    timestamp:           new Date().toISOString(),
-    supabaseConfigured:  url.length > 0 && !url.includes('your-project'),
+    ok:                 true,
+    timestamp:          new Date().toISOString(),
+    supabaseConfigured: configured,
+    supabaseReachable,
   });
 });
 

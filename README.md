@@ -174,6 +174,34 @@ Open `http://localhost:5173` and sign in with the demo accounts.
 
 ---
 
+## Seeding demo users
+
+The demo login buttons on the sign-in page require two Supabase auth accounts
+(`student@demo.edu` and `faculty@demo.edu`) with matching `public.profiles` rows.
+Run the seed script once after setting up your Supabase project:
+
+```bash
+cd server
+npm run seed:demo
+```
+
+The script reads `server/.env` (or shell env vars) and uses the Supabase Admin
+API to create or repair the accounts.  It prints a clear success/failure line
+per user and **never prints the service key**.
+
+To use different credentials, set these optional env vars before running:
+
+```
+DEMO_STUDENT_EMAIL=student@demo.edu   # default
+DEMO_FACULTY_EMAIL=faculty@demo.edu   # default
+DEMO_PASSWORD=Demo1234!               # default
+```
+
+> **Equipment seed** (20 lab items across 5 departments): run `supabase/seed.sql`
+> in the **Supabase SQL Editor** — not in a terminal, it is PostgreSQL not Bash.
+
+---
+
 ## Running tests
 
 All tests use Node's built-in `node:test` runner — no extra test dependencies.
@@ -181,7 +209,7 @@ All tests use Node's built-in `node:test` runner — no extra test dependencies.
 ```bash
 cd server
 npm test
-# 119 tests, 29 suites, 0 failures
+# 185 tests, 44 suites, 0 failures
 ```
 
 Test files:
@@ -193,6 +221,9 @@ Test files:
 | `tests/equipment.test.js` | Keyword fallback scoring, LIKE escape, enum validation |
 | `tests/allocation.test.js` | Full allocation engine — tie-breaking, hog penalty, infeasible deadlines, equivalents |
 | `tests/security.test.js` | `sanitiseError` prod/dev behaviour, `MAX_LENGTHS`, approvals validation, activity shaping |
+| `tests/gemini.test.js` | `MODEL_NAME` default, `withTimeout` behaviour, mock injection, fallback text generation, all Gemini failure modes |
+| `tests/auth.test.js` | Email/password/role/department validation; signup, login, demo-login route logic (mocked Supabase) |
+| `tests/health.test.js` | `supabaseConfigured` logic, `supabaseReachable` probe with mocked fetch, seed config validation |
 
 ---
 

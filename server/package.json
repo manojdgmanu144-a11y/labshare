@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test tests/**/*.test.js",
+    "seed:demo": "node scripts/seedDemoUsers.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
