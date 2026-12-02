@@ -5,16 +5,15 @@ const cors        = require('cors');
 const rateLimit   = require('express-rate-limit');
 const path        = require('path');
 
+const { loadSupabaseConfig, logConfigDiagnostics } = require('./utils/config');
+
 const app  = express();
 const PORT = process.env.PORT || 8080;
 const isProd = process.env.NODE_ENV === 'production';
 
-// ── Startup config warnings ──────────────────────────────────
-const _supabaseUrl = process.env.SUPABASE_URL || '';
-if (!_supabaseUrl || _supabaseUrl.includes('your-project')) {
-  console.warn('[LabShare] WARNING: SUPABASE_URL is missing or still a placeholder. ' +
-    'Auth and database calls will fail. Set it in the Render Environment tab.');
-}
+// ── Startup config diagnostics ───────────────────────────────
+// Runs before any route is registered; logs warnings/errors about env vars.
+logConfigDiagnostics(loadSupabaseConfig());
 
 // ── Security headers (helmet) ───────────────────────────────
 // Sets: X-DNS-Prefetch-Control, X-Frame-Options, HSTS, X-Content-Type-Options,
@@ -81,26 +80,32 @@ app.use('/api/ai/', aiLimiter);
 // Returns config diagnostics so deploy problems are immediately visible.
 // Never exposes secret values — only booleans.
 app.get('/api/health', async (_req, res) => {
-  const url = process.env.SUPABASE_URL || '';
-  const configured = url.length > 0 && !url.includes('your-project') && !url.endsWith('/');
+  const cfg = loadSupabaseConfig();
+  const configured = cfg.errors.length === 0;
 
-  // Probe Supabase reachability with a lightweight REST ping.
-  // Uses a HEAD request to the health endpoint Supabase exposes publicly.
-  // Never throws — always resolves to true/false.
+  // supabaseKeyValid: perform an authenticated query so we can distinguish
+  // "server is reachable" from "our service-role key is accepted".
+  // A 401/403 from Supabase means the key is wrong; a real row response means OK.
   let supabaseReachable = false;
+  let supabaseKeyValid  = false;
+
   if (configured) {
     try {
-      const ctrl = new AbortController();
+      const supabase = require('./services/supabase');
+      const ctrl  = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 3000);
-      const r = await fetch(`${url}/rest/v1/`, {
-        method: 'HEAD',
-        headers: { apikey: process.env.SUPABASE_SERVICE_KEY || '' },
-        signal: ctrl.signal,
-      });
+      // A real authenticated query — 401 means invalid key, 200/206 means valid.
+      const { error } = await supabase
+        .from('profiles')
+        .select('id')
+        .limit(1)
+        .abortSignal(ctrl.signal);
       clearTimeout(timer);
-      supabaseReachable = r.status < 500;
+      supabaseReachable = true;
+      supabaseKeyValid  = !error;
     } catch (_) {
       supabaseReachable = false;
+      supabaseKeyValid  = false;
     }
   }
 
@@ -109,6 +114,7 @@ app.get('/api/health', async (_req, res) => {
     timestamp:          new Date().toISOString(),
     supabaseConfigured: configured,
     supabaseReachable,
+    supabaseKeyValid,
   });
 });
 

@@ -14,6 +14,7 @@ const router    = express.Router();
 const rateLimit = require('express-rate-limit');
 const supabase  = require('../services/supabase');
 const { requireString, requireMaxLength, sanitiseError } = require('../utils/validate');
+const { isKeyError } = require('../utils/config');
 
 // ── Shared constants ─────────────────────────────────────────
 
@@ -105,6 +106,9 @@ router.post('/signup', authLimiter, async (req, res) => {
     });
 
     if (authErr) {
+      if (isKeyError(authErr.message)) {
+        return res.status(500).json({ error: 'Server configuration error — please contact the administrator.' });
+      }
       // Duplicate email → 409; everything else → 400
       const status = authErr.message?.toLowerCase().includes('already') ? 409 : 400;
       return res.status(status).json({ error: authErr.message });
@@ -179,6 +183,9 @@ router.post('/demo-login', authLimiter, async (req, res) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
+      if (isKeyError(error.message)) {
+        return res.status(500).json({ error: 'Server configuration error — please contact the administrator.' });
+      }
       return res.status(503).json({
         error: 'Demo account is not set up yet. Ask the admin to run the seed script.',
       });

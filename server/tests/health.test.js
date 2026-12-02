@@ -45,78 +45,60 @@ describe('supabaseConfigured logic', () => {
   });
 });
 
-// ── supabaseReachable probe logic ─────────────────────────────────────────────
+// ── supabaseReachable + supabaseKeyValid probe logic ─────────────────────────
 //
-// Mirrors the async probe inside the /api/health handler.
-// We inject a fake fetch to avoid any real network call.
+// Mirrors the async probe inside the /api/health handler (index.js).
+// We inject a fake Supabase client to avoid any real network call.
 
-async function probeReachable(url, fakeFetch) {
-  if (!isConfigured(url)) return false;
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3000);
-    const r = await fakeFetch(`${url}/rest/v1/`, {
-      method: 'HEAD',
-      headers: { apikey: 'fake-key' },
-      signal: ctrl.signal,
-    });
-    clearTimeout(timer);
-    return r.status < 500;
-  } catch (_) {
-    return false;
+/**
+ * Mirrors the health handler's probe logic.
+ * fakeSupabase.queryResult = { error: null } → reachable=true, keyValid=true
+ * fakeSupabase.queryResult = { error: {...} } → reachable=true, keyValid=false
+ * fakeSupabase.throws                        → reachable=false, keyValid=false
+ */
+async function probeHealth(configured, fakeSupabase) {
+  let supabaseReachable = false;
+  let supabaseKeyValid  = false;
+  if (configured) {
+    try {
+      const { error } = await fakeSupabase();
+      supabaseReachable = true;
+      supabaseKeyValid  = !error;
+    } catch (_) {
+      supabaseReachable = false;
+      supabaseKeyValid  = false;
+    }
   }
+  return { supabaseReachable, supabaseKeyValid };
 }
 
-describe('supabaseReachable probe', () => {
-  const VALID_URL = 'https://abc123.supabase.co';
-
-  test('returns true when probe returns 200', async () => {
-    const fakeFetch = async () => ({ status: 200 });
-    assert.ok(await probeReachable(VALID_URL, fakeFetch));
+describe('supabaseReachable + supabaseKeyValid probe', () => {
+  test('both true when query succeeds (no error)', async () => {
+    const fake = async () => ({ error: null });
+    const { supabaseReachable, supabaseKeyValid } = await probeHealth(true, fake);
+    assert.ok(supabaseReachable);
+    assert.ok(supabaseKeyValid);
   });
 
-  test('returns true when probe returns 401 (misconfigured key but server is up)', async () => {
-    const fakeFetch = async () => ({ status: 401 });
-    assert.ok(await probeReachable(VALID_URL, fakeFetch));
+  test('reachable=true, keyValid=false when query returns an error (e.g. invalid key)', async () => {
+    const fake = async () => ({ error: { message: 'Invalid API key' } });
+    const { supabaseReachable, supabaseKeyValid } = await probeHealth(true, fake);
+    assert.ok(supabaseReachable);
+    assert.ok(!supabaseKeyValid);
   });
 
-  test('returns false when probe returns 500', async () => {
-    const fakeFetch = async () => ({ status: 500 });
-    assert.ok(!await probeReachable(VALID_URL, fakeFetch));
+  test('both false when client throws (network error or AbortError)', async () => {
+    const fake = async () => { throw new Error('ECONNREFUSED'); };
+    const { supabaseReachable, supabaseKeyValid } = await probeHealth(true, fake);
+    assert.ok(!supabaseReachable);
+    assert.ok(!supabaseKeyValid);
   });
 
-  test('returns false when fetch throws (network error)', async () => {
-    const fakeFetch = async () => { throw new Error('ECONNREFUSED'); };
-    assert.ok(!await probeReachable(VALID_URL, fakeFetch));
-  });
-
-  test('returns false when fetch times out (AbortError)', async () => {
-    const fakeFetch = async (_url, { signal }) => {
-      await new Promise((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
-        setTimeout(() => {/* never resolves naturally */}, 10_000);
-      });
-    };
-    // Use a 20ms timeout in the test to avoid slowing down the suite
-    async function probeWithShortTimeout(url, fakeFetch) {
-      if (!isConfigured(url)) return false;
-      try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 20);
-        const r = await fakeFetch(`${url}/rest/v1/`, { method: 'HEAD', headers: {}, signal: ctrl.signal });
-        clearTimeout(timer);
-        return r.status < 500;
-      } catch (_) {
-        return false;
-      }
-    }
-    assert.ok(!await probeWithShortTimeout(VALID_URL, fakeFetch));
-  });
-
-  test('returns false when URL is not configured', async () => {
-    const fakeFetch = async () => { throw new Error('should not be called'); };
-    assert.ok(!await probeReachable('', fakeFetch));
-    assert.ok(!await probeReachable('https://your-project.supabase.co', fakeFetch));
+  test('both false when not configured', async () => {
+    const fake = async () => { throw new Error('should not be called'); };
+    const { supabaseReachable, supabaseKeyValid } = await probeHealth(false, fake);
+    assert.ok(!supabaseReachable);
+    assert.ok(!supabaseKeyValid);
   });
 });
 

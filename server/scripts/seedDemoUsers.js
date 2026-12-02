@@ -19,28 +19,19 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
 
 const { createClient } = require('@supabase/supabase-js');
+const { loadSupabaseConfig, logConfigDiagnostics, keyPreview } = require('../utils/config');
 
 // ── Config validation ────────────────────────────────────────────────────────
 
-const SUPABASE_URL         = process.env.SUPABASE_URL         || '';
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const cfg = loadSupabaseConfig();
+logConfigDiagnostics(cfg);
 
-if (!SUPABASE_URL) {
-  console.error('ERROR: SUPABASE_URL is not set. Add it to server/.env.');
+if (cfg.errors.length > 0) {
+  console.error('\nERROR: Cannot seed demo users — fix the config errors above.');
   process.exit(1);
 }
-if (SUPABASE_URL.includes('your-project')) {
-  console.error('ERROR: SUPABASE_URL still contains the placeholder "your-project". Set the real URL.');
-  process.exit(1);
-}
-if (SUPABASE_URL.endsWith('/')) {
-  console.error('ERROR: SUPABASE_URL must not have a trailing slash. Remove it and retry.');
-  process.exit(1);
-}
-if (!SUPABASE_SERVICE_KEY) {
-  console.error('ERROR: SUPABASE_SERVICE_KEY is not set. Add it to server/.env.');
-  process.exit(1);
-}
+
+const { url: SUPABASE_URL, key: SUPABASE_SERVICE_KEY } = cfg;
 
 // ── Supabase admin client ────────────────────────────────────────────────────
 
@@ -130,8 +121,9 @@ async function seedUser(def) {
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
+  const urlHost = (() => { try { return new URL(SUPABASE_URL).host; } catch { return SUPABASE_URL; } })();
   console.log('\nLabShare — Seeding demo users');
-  console.log(`Supabase URL: ${SUPABASE_URL}`);
+  console.log(`Supabase host: ${urlHost}  |  key: ${keyPreview(SUPABASE_SERVICE_KEY)}`);
   console.log('─'.repeat(50));
 
   let failed = false;
