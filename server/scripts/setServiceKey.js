@@ -138,15 +138,14 @@ function validateKey(key) {
   if (key.startsWith('sb_publishable_')) {
     return 'That is a publishable (anon) key. Use the "service_role" secret key instead.';
   }
+  // New Supabase service keys start with sb_secret_ — accept without JWT check
+  if (key.startsWith('sb_secret_')) return null;
   const payload = jwtPayload(key);
   if (payload !== null) {
     if (payload.role === 'anon') {
       return 'That is the anon key (JWT role = "anon"). Use the service_role key.';
     }
-    // Any valid JWT that is not explicitly anon is acceptable here;
-    // the live Supabase call below will catch a wrong-project JWT.
   }
-  // sb_secret_ prefix is Supabase's new format for service keys — accept it
   return null;
 }
 

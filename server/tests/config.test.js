@@ -164,11 +164,19 @@ describe('loadSupabaseConfig', () => {
     assert.ok(errors.some(e => /anon/i.test(e)));
   });
 
-  test('accepts service_role key with no errors', () => {
+  test('accepts service_role JWT key with no errors', () => {
     process.env.SUPABASE_URL         = 'https://abc.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = SERVICE_JWT;
     const { errors } = loadSupabaseConfig();
     assert.equal(errors.length, 0);
+  });
+
+  test('accepts new sb_secret_ format key with no errors or warnings', () => {
+    process.env.SUPABASE_URL         = 'https://abc.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'sb_secret_' + 'x'.repeat(31);
+    const { errors, warnings } = loadSupabaseConfig();
+    assert.equal(errors.length, 0);
+    assert.equal(warnings.length, 0);
   });
 
   test('falls back to SUPABASE_SERVICE_ROLE_KEY when primary is absent', () => {

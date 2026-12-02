@@ -107,23 +107,27 @@ function loadSupabaseConfig() {
         'Use the service_role JWT from Supabase > Settings > API > Service role key.'
       );
     } else {
-      const payload = jwtPayload(key);
-      if (payload && payload.role === 'anon') {
-        errors.push(
-          `${keyName} is the anon key (JWT role = "anon"). ` +
-          'Use the service_role JWT from Supabase > Settings > API > Service role key.'
-        );
+        // Supabase now issues service keys in two formats:
+        //   1. JWT (legacy)   — decodeable; payload.role === 'service_role'
+        //   2. sb_secret_...  (new format) — not a JWT, starts with 'sb_secret_'
+        if (key.startsWith('sb_secret_')) {
+          // New Supabase secret key format — valid, no warning needed
+        } else {
+          const payload = jwtPayload(key);
+          if (payload && payload.role === 'anon') {
+            errors.push(
+              `${keyName} is the anon key (JWT role = "anon"). ` +
+              'Use the service_role key from Supabase > Settings > API Keys.'
+            );
+          }
+          if (payload === null) {
+            warnings.push(
+              `${keyName} does not look like a known Supabase key format (key preview: ${keyPreview(key)}). ` +
+              'Expected a JWT (legacy) or a key starting with sb_secret_ (new format).'
+            );
+          }
+        }
       }
-      if (payload && payload.role === 'service_role') {
-        // All good — log a safe preview
-      }
-      if (payload === null) {
-        warnings.push(
-          `${keyName} does not look like a JWT (key preview: ${keyPreview(key)}). ` +
-          'Verify it is a valid Supabase service-role key.'
-        );
-      }
-    }
   }
 
   return { url, key, keyName, errors, warnings };
