@@ -178,7 +178,32 @@ Open `http://localhost:5173` and sign in with the demo accounts.
 
 The demo login buttons on the sign-in page require two Supabase auth accounts
 (`student@demo.edu` and `faculty@demo.edu`) with matching `public.profiles` rows.
-Run the seed script once after setting up your Supabase project:
+
+### Setting the service-role key securely
+
+If `server/.env` still has the placeholder value for `SUPABASE_SERVICE_KEY`, run
+the interactive key-setter **before** seeding:
+
+```bash
+cd server
+npm run set:key
+# Input is hidden — the key is never echoed to the terminal or committed to git.
+# The script validates the key and tests it against Supabase before writing it.
+npm run seed:demo
+```
+
+The key-setter (`scripts/setServiceKey.js`):
+1. Prompts for the key with **hidden input** (no echo, no terminal history).
+2. Strips whitespace/quotes and rejects placeholder, anon, and publishable keys.
+3. Makes a live Supabase Admin API call (`listUsers`) to verify the key works.
+4. Only then writes `SUPABASE_SERVICE_KEY=…` to `server/.env`, preserving all
+   other lines. It prints only a safe preview (first 6 chars + length).
+5. If the key is wrong it writes **nothing** and explains why.
+
+Where to get the key:
+> Supabase Dashboard → Project Settings → API Keys → **service_role** (secret row, not the anon row)
+
+### Running the seed
 
 ```bash
 cd server
